@@ -1,0 +1,106 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Mis Finanzas</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#12151C"><link rel="icon" href="icon.svg">
+<style>
+:root{--bg:#F6F7F9;--c:#fff;--t:#1B1F27;--m:#6B7280;--a:#2E7D5B;--in:#2E7D5B;--out:#C8554F;--b:#E3E6EB;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#12151C;--c:#1E232D;--t:#E8ECF1;--m:#8B93A1;--a:#8ED6B0;--in:#8ED6B0;--out:#E07A7A;--b:#2B3140;--on:#0E1A14}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px system-ui,sans-serif;padding:0 14px 90px}
+h1{font-size:22px;margin:18px 0 10px}h2{font-size:16px;margin:18px 0 8px}
+.card{background:var(--c);border-radius:16px;padding:14px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{font-size:28px;font-weight:700}.m{color:var(--m);font-size:13px}.in{color:var(--in)}.out{color:var(--out)}
+button,select,input{font:inherit;color:var(--t)}
+input,select{width:100%;background:var(--c);border:1px solid var(--b);border-radius:12px;padding:11px;margin:4px 0 10px}
+.ch{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.ch button{background:var(--c);border:1px solid var(--b);border-radius:20px;padding:8px 13px}
+.ch button.on,.pri{background:var(--a);color:var(--on);border-color:var(--a)}
+.pri{border:0;border-radius:12px;padding:13px;width:100%;font-weight:700}
+.bar{height:8px;background:var(--b);border-radius:4px;overflow:hidden;margin:4px 0 8px}.bar i{display:block;height:100%;background:var(--out)}
+.tx{padding:10px 0;border-bottom:1px solid var(--b)}.tx:last-child{border:0}
+.ic{background:none;border:0;padding:4px 8px;color:var(--m)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);border-top:1px solid var(--b);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;padding:14px 0;color:var(--m)}nav button.on{color:var(--a);font-weight:700}
+label{font-size:13px;color:var(--m)}
+</style></head><body><div id="v"></div><nav id="nv"></nav>
+<script>
+const C={'Vivienda y Hogar':'=Arriendo,=Condominio / Gastos comunes,=Internet,Electricidad,Agua de red,Gas,Agua purificada / filtrada,Equipamiento y electrodomésticos,Utensilios y menaje,Limpieza y mantenimiento',
+'Alimentación':'Mercado / Feria,Despensa / Abarrotes,Bebidas cotidianas',
+'Transporte':'Transporte público,Taxi / Apps de movilidad,Estacionamiento,Peajes,Combustible y mantenimiento',
+'Ocio, Gustos y Salidas':'~Comidas fuera / Restaurantes,~Cafetería y postres,~Snacks y chucherías,~Salidas y entretenimiento,~=Suscripciones de ocio,~Caprichos / Compras por gusto',
+'Salud y Bienestar':'Medicamentos e insumos,Remedios caseros / Infusiones,Consultas y exámenes médicos,=Gimnasio y deporte',
+'Cuidado Personal':'Higiene y aseo personal,Barbería / Peluquería,Accesorios funcionales',
+'Vestuario':'Ropa de reposición,Calzado,Arreglos y lavandería',
+'Telecomunicaciones y Digital':'=Telefonía móvil / Datos,=Suscripciones y software de trabajo',
+'Trabajo y Estudio':'Papelería y útiles,Herramientas y equipos,Formación / Cursos',
+'Obligaciones, Seguros y Multas':'=Seguros,Multas e infracciones,Impuestos y trámites legales,Comisiones bancarias',
+'Vida Social y Regalos':'~Regalos y detalles,~Eventos y celebraciones,Aportes / Apoyo familiar',
+'Imprevistos y Emergencias':'Averías y reparaciones urgentes,Urgencias varias',
+'Ahorro y Deudas':'Ahorro,Pago de deuda',
+'Otros':'Otros'};
+const I={'Ingresos':'Sueldo,Extra / Freelance,Otros ingresos'};
+const PN={deb:'Débito',cre:'Crédito',efe:'Efectivo',tra:'Transferencia'};
+const $=s=>document.querySelector(s),P=n=>String(n).padStart(2,'0'),L=d=>`${d.getFullYear()}-${P(d.getMonth()+1)}-${P(d.getDate())}`,T=()=>L(new Date()),D=s=>{const[a,b,c]=s.split('-');return new Date(a,b-1,c)};
+const M=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString('es-CL'),E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const AM=(s,k)=>{const d=D(s),r=new Date(d.getFullYear(),d.getMonth()+k,1);r.setDate(Math.min(d.getDate(),new Date(r.getFullYear(),r.getMonth()+1,0).getDate()));return L(r)};
+const sub=s=>({n:s.replace(/[~=]/g,''),p:s.includes('~')?'D':'E',k:s.includes('=')?'F':'V'});
+const sum=l=>l.reduce((s,x)=>s+x.amt,0);
+let S;try{S=JSON.parse(localStorage.getItem('fin1'))}catch(e){}S=S||{tx:[],bk:0};
+const save=()=>{try{localStorage.setItem('fin1',JSON.stringify(S))}catch(e){alert('No se pudo guardar. Exporta un respaldo.')}};
+let tab='h',Q={per:'m',ref:T(),ty:'',cat:'',pri:'',cls:'',pay:'',q:''},F=null;
+const sbs=()=>(F.ty=='i'?I:C)[F.cat].split(',').map(sub);
+const ap=()=>{const s=sbs().find(x=>x.n==F.sub)||sbs()[0];F.sub=s.n;F.pri=s.p;F.cls=s.k};
+const nf=()=>{F={ty:'g',desc:'',amt:'',d:T(),cat:'Alimentación',sub:'',cls:'V',pri:'E',pay:'deb',n:1,p1:false};ap()};
+const go=t=>{tab=t;F=null;if(t=='a')nf();render()};
+function rg(){const d=D(Q.ref);let a=new Date(d),b=new Date(d);if(Q.per=='s'){a.setDate(d.getDate()-(d.getDay()+6)%7);b=new Date(a);b.setDate(a.getDate()+6)}else if(Q.per=='m'){a=new Date(d.getFullYear(),d.getMonth(),1);b=new Date(d.getFullYear(),d.getMonth()+1,0)}return[L(a),L(b)]}
+const sh=k=>{const d=D(Q.ref);if(Q.per=='d')d.setDate(d.getDate()+k);else if(Q.per=='s')d.setDate(d.getDate()+7*k);else{d.setDate(1);d.setMonth(d.getMonth()+k)}Q.ref=L(d);render()};
+const row=(x,pend)=>`<div class="tx"><div class="row"><div><b>${E(x.desc)}</b>${x.n>1?` <span class="m">cuota ${x.k}/${x.n}</span>`:''}<div class="m">${E(x.cat)} · ${E(x.sub)}</div><div class="m">${x.d.slice(8)}/${x.d.slice(5,7)}/${x.d.slice(0,4)} · ${PN[x.pay]||'Ingreso'} · ${x.pri=='E'?'Esencial':'Discrecional'} · ${x.cls=='F'?'Fijo':'Variable'}</div></div><div style="text-align:right"><b class="${x.ty=='i'?'in':'out'}">${x.ty=='i'?'+':'-'}${M(x.amt)}</b><div>${pend?`<button class="ic" onclick="okp('${x.id}')">✔ Confirmar</button>`:''}<button class="ic" onclick="ed('${x.id}')">✎</button><button class="ic" onclick="del('${x.id}')">🗑</button></div></div></div></div>`;
+const okp=id=>{const x=S.tx.find(t=>t.id==id);x.st='ok';x.d=T();save();render()};
+const ed=id=>{const x=S.tx.find(t=>t.id==id);F={...x,edit:id,p1:false};tab='a';render()};
+const del=id=>{const x=S.tx.find(t=>t.id==id);if(!confirm('¿Eliminar este movimiento?'))return;let a=false;if(x.g&&S.tx.some(t=>t.g==x.g&&t!=x))a=confirm('Es una compra en cuotas. Aceptar: borrar también las cuotas pendientes. Cancelar: borrar solo esta.');S.tx=S.tx.filter(t=>t==x?false:!(a&&x.g&&t.g==x.g&&t.st=='pend'));save();render()};
+function home(){const t=T(),m=t.slice(0,7),ok=S.tx.filter(x=>x.st=='ok'&&x.d.startsWith(m)),i=sum(ok.filter(x=>x.ty=='i')),gl=ok.filter(x=>x.ty=='g'),g=sum(gl),e=sum(gl.filter(x=>x.pri=='E'));
+const pe=S.tx.filter(x=>x.st=='pend').sort((a,b)=>a.d<b.d?-1:1),due=pe.filter(x=>x.d<=t),nx=pe.filter(x=>x.d>t).slice(0,5),debt=sum(pe.filter(x=>x.pay=='cre')),dias=Math.floor((Date.now()-S.bk)/864e5);
+const last=S.tx.filter(x=>x.st=='ok').sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0).slice(0,6);
+return `<h1>Mi resumen</h1><div class="card"><div class="m">Balance del mes</div><div class="big ${i-g<0?'out':''}">${M(i-g)}</div></div>
+<div class="g"><div class="card"><div class="m">Ingresos</div><b class="in">${M(i)}</b></div><div class="card"><div class="m">Gastos</div><b class="out">${M(g)}</b></div></div>
+${g?`<div class="card"><div class="row m"><span>Esencial ${M(e)}</span><span>Discrecional ${M(g-e)}</span></div><div class="bar"><i style="width:${e/g*100}%;background:var(--a)"></i></div></div>`:''}
+${S.tx.length&&(!S.bk||dias>7)?`<div class="card">Sin respaldo ${S.bk?'hace '+dias+' días':'todavía'}. <button class="ic" style="color:var(--a)" onclick="go('s')">Hacer respaldo</button></div>`:''}
+${due.length?`<h2>Por confirmar (${due.length})</h2><div class="card">${due.map(x=>row(x,1)).join('')}</div>`:''}
+<h2>Próximos pagos</h2><div class="card">${nx.length?nx.map(x=>row(x,1)).join(''):'<span class="m">Nada pendiente</span>'}</div>
+<div class="card"><div class="row"><span>Cuotas de tarjeta por pagar</span><b>${M(debt)}</b></div></div>
+<h2>Últimos movimientos</h2><div class="card">${last.length?last.map(x=>row(x,0)).join(''):'<span class="m">Aún no hay movimientos. Toca Agregar.</span>'}</div>`}
+function mov(){const lb=Q.per=='d'?Q.ref:Q.per=='s'?rg().join(' a '):D(Q.ref).toLocaleDateString('es-CL',{month:'long',year:'numeric'});
+const sel=(k,o)=>`<select onchange="Q.${k}=this.value;ul()">${o.map(([v,l])=>`<option value="${E(v)}" ${Q[k]==v?'selected':''}>${E(l)}</option>`).join('')}</select>`;
+const cb=(k,o)=>`<div class="ch">${o.map(([v,l])=>`<button class="${Q[k]==v?'on':''}" onclick="Q.${k}='${v}';render()">${l}</button>`).join('')}</div>`;
+return `<h1>Movimientos</h1>${cb('per',[['d','Día'],['s','Semana'],['m','Mes']])}<div class="row"><button class="ic" onclick="sh(-1)">‹</button><b>${lb}</b><button class="ic" onclick="sh(1)">›</button></div>
+<div style="height:10px"></div>${cb('ty',[['','Todos'],['g','Gastos'],['i','Ingresos'],['p','Pendientes']])}
+<input placeholder="Buscar…" value="${E(Q.q)}" oninput="Q.q=this.value;ul()">
+<div class="g">${sel('cat',[['','Categoría: todas'],...Object.keys(C).concat('Ingresos').map(c=>[c,c])])}${sel('pri',[['','Prioridad: todas'],['E','Esencial'],['D','Discrecional']])}${sel('cls',[['','Fijo y variable'],['F','Fijo'],['V','Variable']])}${sel('pay',[['','Pago: todos'],['deb','Débito'],['cre','Crédito'],['efe','Efectivo'],['tra','Transferencia']])}</div><div id="sm"></div><div id="lst" class="card"></div>`}
+function ul(){const[a,b]=rg(),pl=Q.ty=='p',s=Q.q.toLowerCase();
+const l=S.tx.filter(x=>x.d>=a&&x.d<=b&&(pl?x.st=='pend':x.st=='ok')&&(!'gi'.includes(Q.ty||'-')||x.ty==Q.ty)&&(!Q.cat||x.cat==Q.cat)&&(!Q.pri||x.pri==Q.pri)&&(!Q.cls||x.cls==Q.cls)&&(!Q.pay||x.pay==Q.pay)&&(x.desc+x.sub+x.cat).toLowerCase().includes(s)).sort((p,q)=>p.d<q.d?1:p.d>q.d?-1:0);
+const g=l.filter(x=>x.ty=='g'),tg=sum(g),ti=sum(l.filter(x=>x.ty=='i')),bc={};g.forEach(x=>bc[x.cat]=(bc[x.cat]||0)+x.amt);
+$('#sm').innerHTML=`<div class="card"><div class="row"><span>Ingresos <b class="in">${M(ti)}</b></span><span>Gastos <b class="out">${M(tg)}</b></span></div>${Object.entries(bc).sort((p,q)=>q[1]-p[1]).map(([c,v])=>`<div class="row m" style="margin-top:6px"><span>${E(c)}</span><span>${M(v)} · ${Math.round(v/tg*100)}%</span></div><div class="bar"><i style="width:${v/tg*100}%"></i></div>`).join('')}</div>`;
+$('#lst').innerHTML=l.length?l.map(x=>row(x,pl)).join(''):'<span class="m">Sin movimientos en este filtro</span>'}
+const rd=()=>{const g=i=>document.getElementById(i);if(!g('fd'))return;F.desc=g('fd').value;F.amt=g('fa').value;F.d=g('ft').value||T();if(g('fn'))F.n=g('fn').value;if(g('fp'))F.p1=g('fp').checked};
+const sf=(k,v)=>{rd();F[k]=v;if(k=='ty'){F.cat=Object.keys(v=='i'?I:C)[0];F.sub='';ap()}render()};
+const cc=()=>{rd();F.cat=$('#fc').value;F.sub='';ap();render()};
+const cs=()=>{rd();F.sub=$('#fs').value;ap();render()};
+function form(){const f=F,ct=f.ty=='i'?I:C,o=(a,v)=>a.map(c=>`<option ${c==v?'selected':''}>${E(c)}</option>`).join(''),ch=(k,a)=>`<div class="ch">${a.map(([v,l])=>`<button class="${f[k]==v?'on':''}" onclick="sf('${k}','${v}')">${l}</button>`).join('')}</div>`;
+return `<h1>${f.edit?'Editar movimiento':'Agregar'}</h1>${f.edit?'':ch('ty',[['g','Gasto'],['i','Ingreso']])}
+<label>Descripción</label><input id="fd" value="${E(f.desc)}"><label>Monto</label><input id="fa" type="number" inputmode="numeric" value="${f.amt}"><label>Fecha</label><input id="ft" type="date" value="${f.d}">
+<label>Categoría</label><select id="fc" onchange="cc()">${o(Object.keys(ct),f.cat)}</select><label>Subcategoría</label><select id="fs" onchange="cs()">${o(sbs().map(s=>s.n),f.sub)}</select>
+${f.ty=='g'?`<label>Clasificación</label>${ch('cls',[['V','Variable'],['F','Fijo']])}<label>Prioridad</label>${ch('pri',[['E','Esencial'],['D','Discrecional']])}<label>Método de pago</label>${ch('pay',[['deb','Débito'],['cre','Crédito'],['efe','Efectivo'],['tra','Transferencia']])}
+${f.pay=='cre'&&!f.edit?`<label>Número de cuotas</label><input id="fn" type="number" min="1" max="48" value="${f.n}"><label><input id="fp" type="checkbox" style="width:auto" ${f.p1?'checked':''}> Ya pagué la 1ª cuota hoy</label><p class="m">Cada cuota se agenda y cuenta como gasto solo cuando la confirmas.</p>`:''}`:''}
+<button class="pri" onclick="sv()">Guardar movimiento</button>`}
+function sv(){rd();const f=F,a=Math.round(+f.amt);if(!f.desc.trim()||!(a>0))return alert('Falta la descripción o el monto.');
+const b={ty:f.ty,desc:f.desc.trim(),cat:f.cat,sub:f.sub,cls:f.cls,pri:f.pri,pay:f.ty=='i'?'':f.pay};
+if(f.edit)Object.assign(S.tx.find(t=>t.id==f.edit),b,{d:f.d,amt:a});
+else if(f.ty=='g'&&f.pay=='cre'){const n=Math.max(1,Math.min(48,(+f.n)|0)),g='g'+Date.now(),q=Math.floor(a/n);for(let k=1;k<=n;k++)S.tx.push({...b,id:g+k,g,k,n,amt:k==n?a-q*(n-1):q,d:AM(f.d,f.p1?k-1:k),st:f.p1&&k==1?'ok':'pend'})}
+else S.tx.push({...b,id:'t'+Date.now(),amt:a,d:f.d,st:'ok',k:1,n:1});
+save();go('h')}
+const ex=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='finanzas-'+T()+'.json';a.click();S.bk=Date.now();save();render()};
+const imp=i=>{const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.tx))throw 0;if(confirm('Esto reemplaza tus datos actuales. ¿Continuar?')){S=d;save();go('h')}}catch(e){alert('Archivo no válido')}};r.readAsText(i.files[0])};
+const bor=()=>{if(confirm('¿Borrar TODOS los datos?')&&confirm('Última confirmación: no se puede deshacer.')){S={tx:[],bk:0};save();go('h')}};
+const aj=()=>`<h1>Ajustes</h1><div class="card"><b>Respaldo</b><p class="m">Último respaldo: ${S.bk?new Date(S.bk).toLocaleDateString('es-CL'):'nunca'}. Guarda el archivo en Drive o envíatelo.</p><button class="pri" onclick="ex()">Exportar respaldo</button><p class="m">Restaurar desde un archivo:</p><input type="file" accept=".json" onchange="imp(this)"></div><div class="card"><button class="pri" style="background:var(--out);color:#fff" onclick="bor()">Borrar todos los datos</button></div>`;
+function render(){$('#v').innerHTML=tab=='h'?home():tab=='m'?mov():tab=='a'?form():aj();if(tab=='m')ul();$('#nv').innerHTML=[['h','Inicio'],['m','Movim.'],['a','Agregar'],['s','Ajustes']].map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');scrollTo(0,0)}
+render();navigator.storage?.persist?.();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
